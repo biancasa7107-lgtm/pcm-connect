@@ -23,9 +23,9 @@ function connect(){
  sock.ev.on('creds.update',saveCreds);
  sock.ev.on('connection.update',({connection,qr:next,lastDisconnect})=>{
   if(gen!==generation||stopped)return;
-  if(next){qr=next;status='Escaneie o QR Code com o número de teste';}
-  if(connection==='open'){qr='';status='Conectado';}
-  if(connection==='close'){qr='';status='Desconectado';const c=lastDisconnect?.error?.output?.statusCode;if(c===DisconnectReason.restartRequired)setTimeout(connect,1000);}
+  if(next){console.log('[WhatsApp teste] QR disponível');qr=next;status='Escaneie o QR Code com o número de teste';}
+  if(connection==='open'){console.log('[WhatsApp teste] conectado');qr='';status='Conectado';}
+  if(connection==='close'){qr='';status='Desconectado';const c=lastDisconnect?.error?.output?.statusCode;console.log('[WhatsApp teste] desconexão; código:',Number.isInteger(c)?c:'indisponível');if(c===DisconnectReason.restartRequired)setTimeout(connect,1000);}
  });
  sock.ev.on('messages.upsert',({type,messages})=>{
   if(stopped||gen!==generation||type!=='notify')return;
