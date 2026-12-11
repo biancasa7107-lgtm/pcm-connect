@@ -19,23 +19,29 @@ let sock, qr='', status='Aguardando conexão', count=0, stopped=false, generatio
 let orders=[], seen=new Set(), pending=0, duplicates=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function resetTest(){orders=[];seen.clear();pending=0;duplicates=0;}
-function interpret(body){
+function interpret(body, timestamp){
+ const date=new Date(Number(timestamp)*1000);
+ const when=Number.isFinite(date.getTime())&&Number(timestamp)>0?date.toISOString():'Não informado';
  if(typeof body!=='string'||body.length>1500||!/^TESTE\b/i.test(body))return;
  body=body.replace(/\r\n?/g,'\n');
  const field=(name)=>body.match(new RegExp('(?:^|\\n)[ \\t]*(?:'+name+')[ \\t]*:[ \\t]*([^\\n]+)','i'))?.[1]?.trim()||'';
- const machine=field('M[aá]quina|Equipamento'), sector=field('Setor'), problem=field('Problema|Defeito'), tech=field('T[eé]cnico'), activity=field('Servi[cç]o|Atividade'), asset=field('Patrim[oô]nio'), company=field('Empresa');
+ let machine=field('M[aá]quina|Equipamento'), sector=field('Setor'), problem=field('Problema|Defeito'), tech=field('T[eé]cnico'), activity=field('Servi[cç]o|Atividade'), asset=field('Patrim[oô]nio'), company=field('Empresa');
+ const natural=body.match(/^TESTE\s+(Hellen|King House)\s*[,;]\s*(Costura|Colchoaria|Tapeçaria|Bordadeira|Embalagem|Expedição)\s*[,;]\s*(?:máquina|equipamento)\s+([^,;]+)\s*[,;]\s*(?:patrimônio\s+([^,;]+)\s*[,;]\s*)?(.+)$/i);
+ if(natural){company=natural[1];sector=natural[2];machine=natural[3].trim();asset=natural[4]||'';problem=natural[5].trim();}
+ const close=body.match(/^TESTE\s+(?:baixa|concluído)\s+OS\s+(\d+)\s*[,;]\s*(?:técnico\s+([^,;]+)\s*[,;]\s*)?(.+)$/i);
  if(/^TESTE\s+(BAIXA|CONCLU[IÍ]DO)/i.test(body)){
-  const id=field('OS');
-  const matches=orders.filter(o=>o.status==='Aberta'&&(id?String(o.id)===id:machine&&o.machine.toLowerCase()===machine.toLowerCase()&&(!sector||o.sector.toLowerCase()===sector.toLowerCase())));
+  const id=field('OS')||close?.[1];
+  if(close){tech=close[2]||'';activity=close[3];}
+  const matches=orders.filter(o=>o.status==='Aberta'&&(id?String(o.id)===id:machine&&o.machine.toLowerCase()===machine.toLowerCase()&&(!sector||o.sector.toLowerCase()===sector.toLowerCase())&&(!company||o.company.toLowerCase()===company.toLowerCase())&&(!asset||o.asset===asset)));
   if(matches.length!==1||!activity){pending++;return;}
-  Object.assign(matches[0],{status:'Concluída',tech:tech||'Não informado',activity});return;
+  Object.assign(matches[0],{status:'Concluída',tech:tech||'Não informado',activity,closedAt:when});return;
  }
- if(!machine||!sector||!problem||orders.length>=100){pending++;return;}
- if(orders.some(o=>o.status==='Aberta'&&[o.company,o.machine,o.sector,o.problem].join('|').toLowerCase()===[company,machine,sector,problem].join('|').toLowerCase())){duplicates++;return;}
- orders.push({id:orders.length+1,machine,sector,problem,asset,company,tech,status:'Aberta',type:field('Tipo')||'Não informado',activity:''});
+ if(!machine||!sector||!problem||!company||orders.length>=100){pending++;return;}
+ if(orders.some(o=>o.status==='Aberta'&&[o.company,o.machine,o.sector,o.asset,o.problem].join('|').toLowerCase()===[company,machine,sector,asset,problem].join('|').toLowerCase())){duplicates++;return;}
+ orders.push({id:orders.length+1,machine,sector,problem,asset,company,tech,status:'Aberta',type:field('Tipo')||'Não informado',activity:'',openedAt:when,closedAt:''});
 }
 function renderOrders(){
- return '<p>Pendentes de conferência: '+pending+' | Duplicadas ignoradas: '+duplicates+'</p>'+orders.map(o=>'<p>'+esc('OS '+o.id+' | '+o.status+' | '+o.sector+' | '+o.machine+' | '+o.problem+' | Tipo: '+o.type+' | Empresa: '+(o.company||'Não informada')+' | Patrimônio: '+(o.asset||'Não informado')+' | Técnico: '+(o.tech||'Não informado')+' | Serviço: '+(o.activity||'Não informado'))+'</p>').join('');
+ return '<p>Pendentes de conferência: '+pending+' | Duplicadas ignoradas: '+duplicates+'</p>'+orders.map(o=>'<p>'+esc('OS '+o.id+' | '+o.status+' | '+o.sector+' | '+o.machine+' | '+o.problem+' | Tipo: '+o.type+' | Empresa: '+(o.company||'Não informada')+' | Patrimônio: '+(o.asset||'Não informado')+' | Técnico: '+(o.tech||'Não informado')+' | Serviço: '+(o.activity||'Não informado')+' | Abertura UTC: '+o.openedAt+' | Baixa UTC: '+(o.closedAt||'—'))+'</p>').join('');
 }
 
 let selectedGroup='', groupStatus='Nenhum grupo selecionado';
@@ -58,7 +64,7 @@ function connect(){
    const id=m.key.id;
    if(!id||seen.has(id)||seen.size>=5000)continue;
    seen.add(id);count++;
-   interpret(m.message?.conversation ?? m.message?.extendedTextMessage?.text);
+   interpret(m.message?.conversation ?? m.message?.extendedTextMessage?.text,m.messageTimestamp);
   }
  });
 }
