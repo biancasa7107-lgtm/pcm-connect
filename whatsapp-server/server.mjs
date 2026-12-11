@@ -58,7 +58,7 @@ const server=http.createServer(async(req,res)=>{
  try{
  const img=qr?'<img width="280" height="280" alt="QR de teste" src="'+await QRCode.toDataURL(qr)+'">':'';
  res.setHeader('Content-Type','text/html; charset=utf-8');
- res.end('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PCM Connect - teste</title><h1>PCM Connect - WhatsApp teste</h1><p>'+status+'</p>'+img+'<p>Mensagens do grupo autorizado: '+count+'</p><p>Filtro de grupo: '+(process.env.TEST_GROUP_JID?'configurado':'desativado; nenhuma mensagem contabilizada')+'</p><p>Atualize a página para ver o estado atual. Use somente uma conta de teste.</p><form method="post" action="/disconnect"><button>Desvincular e encerrar teste</button></form></html>');
+ res.end('<!doctype html><html lang="pt-BR"><meta charset="utf-8">'+(!stopped&&status!=='Conectado'&&status!=='Desconectado'?'<meta http-equiv="refresh" content="3">':'')+'<meta name="viewport" content="width=device-width"><title>PCM Connect - teste</title><h1>PCM Connect - WhatsApp teste</h1><p>'+status+'</p>'+img+'<p>Mensagens do grupo autorizado: '+count+'</p><p>Filtro de grupo: '+(process.env.TEST_GROUP_JID?'configurado':'desativado; nenhuma mensagem contabilizada')+'</p><p>A tela atualiza automaticamente durante a conexão. Use somente uma conta de teste.</p><form method="post" action="/disconnect"><button>Desvincular e encerrar teste</button></form></html>');
  }catch{res.writeHead(500);res.end('Erro temporário');}
 });
 server.listen(Number(process.env.PORT)||3000,'0.0.0.0',connect);
