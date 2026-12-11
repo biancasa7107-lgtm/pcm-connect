@@ -10,6 +10,7 @@ if (typeof makeWASocket !== 'function') throw new Error('Baileys socket export u
 import QRCode from 'qrcode';
 import pino from 'pino';
 
+const publicOrigin=new URL(process.env.RENDER_EXTERNAL_URL || 'https://pcm-connect-whatsapp.onrender.com').origin;
 const password=process.env.TEST_PASSWORD;
 if (!password || password.length<24) throw new Error('Configure TEST_PASSWORD (24+ characters)');
 const dir=await mkdtemp(join(tmpdir(),'pcm-test-'));
@@ -45,12 +46,12 @@ const server=http.createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
- res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Referrer-Policy','same-origin');
  res.setHeader('Content-Security-Policy',"default-src 'none'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
  if(pathname==='/health'){res.end('ok');return;}
  if(!authorized(req)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="PCM test"'});res.end('Acesso restrito');return;}
  if(req.method==='POST'&&pathname==='/select-test-group'){
-  if(req.headers.origin!==('https://'+req.headers.host)){res.writeHead(403);res.end();return;}
+  if(req.headers.origin!==publicOrigin){res.writeHead(403);res.end();return;}
   selectedGroup='';count=0;
   if(status==='Conectado'&&!stopped){
    try{
@@ -63,7 +64,7 @@ const server=http.createServer(async(req,res)=>{
   res.writeHead(303,{Location:'/'});res.end();return;
  }
  if(req.method==='POST'&&pathname==='/disconnect'){
-  if(req.headers.origin!==('https://'+req.headers.host)){res.writeHead(403);res.end();return;}
+  if(req.headers.origin!==publicOrigin){res.writeHead(403);res.end();return;}
   stopped=true;generation++;qr='';status='Teste encerrado';
   try{await sock?.logout();}catch{sock?.end(undefined);}
   await rm(dir,{recursive:true,force:true});res.writeHead(303,{Location:'/'});res.end();return;
