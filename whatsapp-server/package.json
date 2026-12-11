@@ -10,7 +10,7 @@
     "start": "node server.mjs"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.18",
+    "@whiskeysockets/baileys": "7.2.0",
     "qrcode": "1.5.4",
     "pino": "9.6.0"
   }
