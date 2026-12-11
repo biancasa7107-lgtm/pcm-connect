@@ -21,7 +21,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function resetTest(){orders=[];seen.clear();pending=0;duplicates=0;}
 function interpret(body){
  if(typeof body!=='string'||body.length>1500||!/^TESTE\b/i.test(body))return;
- const field=(name)=>body.match(new RegExp('(?:^|\\n)'+name+'\\s*:\\s*([^\\n]+)','i'))?.[1]?.trim()||'';
+ body=body.replace(/\r\n?/g,'\n');
+ const field=(name)=>body.match(new RegExp('(?:^|\\n)[ \\t]*(?:'+name+')[ \\t]*:[ \\t]*([^\\n]+)','i'))?.[1]?.trim()||'';
  const machine=field('M[aá]quina|Equipamento'), sector=field('Setor'), problem=field('Problema|Defeito'), tech=field('T[eé]cnico'), activity=field('Servi[cç]o|Atividade'), asset=field('Patrim[oô]nio'), company=field('Empresa');
  if(/^TESTE\s+(BAIXA|CONCLU[IÍ]DO)/i.test(body)){
   const id=field('OS');
@@ -30,7 +31,7 @@ function interpret(body){
   Object.assign(matches[0],{status:'Concluída',tech:tech||'Não informado',activity});return;
  }
  if(!machine||!sector||!problem||orders.length>=100){pending++;return;}
- if(orders.some(o=>o.status==='Aberta'&&[o.machine,o.sector,o.problem].join('|').toLowerCase()===[machine,sector,problem].join('|').toLowerCase())){duplicates++;return;}
+ if(orders.some(o=>o.status==='Aberta'&&[o.company,o.machine,o.sector,o.problem].join('|').toLowerCase()===[company,machine,sector,problem].join('|').toLowerCase())){duplicates++;return;}
  orders.push({id:orders.length+1,machine,sector,problem,asset,company,tech,status:'Aberta',type:field('Tipo')||'Não informado',activity:''});
 }
 function renderOrders(){
