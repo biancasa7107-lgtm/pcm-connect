@@ -3,9 +3,9 @@ import { timingSafeEqual } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import baileys from '@whiskeysockets/baileys';
+import * as baileys from '@whiskeysockets/baileys';
 const { useMultiFileAuthState, DisconnectReason } = baileys;
-const makeWASocket = baileys.makeWASocket ?? baileys.default;
+const makeWASocket = baileys.makeWASocket ?? baileys.default?.makeWASocket ?? baileys.default?.default ?? baileys.default;
 if (typeof makeWASocket !== 'function') throw new Error('Baileys socket export unavailable');
 import QRCode from 'qrcode';
 import pino from 'pino';
@@ -19,7 +19,7 @@ const {state,saveCreds}=await useMultiFileAuthState(dir);
 function connect(){
  if(stopped)return;
  const gen=++generation;
- sock=makeWASocket({auth:state,logger,markOnlineOnConnect:false,syncFullHistory:false,shouldSyncHistoryMessage:()=>false,printQRInTerminal:false});
+ sock=makeWASocket({auth:state,logger,markOnlineOnConnect:false,syncFullHistory:false,shouldSyncHistoryMessage:()=>false});
  sock.ev.on('creds.update',saveCreds);
  sock.ev.on('connection.update',({connection,qr:next,lastDisconnect})=>{
   if(gen!==generation||stopped)return;
