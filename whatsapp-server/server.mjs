@@ -3,7 +3,10 @@ import { timingSafeEqual } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
+import baileys from '@whiskeysockets/baileys';
+const { useMultiFileAuthState, DisconnectReason } = baileys;
+const makeWASocket = baileys.makeWASocket ?? baileys.default;
+if (typeof makeWASocket !== 'function') throw new Error('Baileys socket export unavailable');
 import QRCode from 'qrcode';
 import pino from 'pino';
 
