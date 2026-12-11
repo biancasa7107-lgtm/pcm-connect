@@ -41,19 +41,20 @@ function authorized(req){
  return a.length===b.length&&timingSafeEqual(a,b);
 }
 const server=http.createServer(async(req,res)=>{
+ const pathname=new URL(req.url,'http://localhost').pathname;
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('Content-Security-Policy',"default-src 'none'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
- if(req.url==='/health'){res.end('ok');return;}
+ if(pathname==='/health'){res.end('ok');return;}
  if(!authorized(req)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="PCM test"'});res.end('Acesso restrito');return;}
- if(req.method==='POST'&&req.url==='/disconnect'){
+ if(req.method==='POST'&&pathname==='/disconnect'){
   if(req.headers.origin!==('https://'+req.headers.host)){res.writeHead(403);res.end();return;}
   stopped=true;generation++;qr='';status='Teste encerrado';
   try{await sock?.logout();}catch{sock?.end(undefined);}
   await rm(dir,{recursive:true,force:true});res.writeHead(303,{Location:'/'});res.end();return;
  }
- if(req.method!=='GET'||req.url!=='/'){res.writeHead(404);res.end();return;}
+ if(req.method!=='GET'||pathname!=='/'){res.writeHead(404);res.end();return;}
  try{
  const img=qr?'<img width="280" height="280" alt="QR de teste" src="'+await QRCode.toDataURL(qr)+'">':'';
  res.setHeader('Content-Type','text/html; charset=utf-8');
