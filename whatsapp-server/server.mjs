@@ -31,7 +31,7 @@ function connect(){
  sock.ev.on('messages.upsert',({type,messages})=>{
   if(stopped||gen!==generation||type!=='notify')return;
   for(const m of messages){
-   if(m.key.fromMe||m.key.remoteJid!==selectedGroup||!m.key.remoteJid?.endsWith('@g.us'))continue;
+   if(m.key.remoteJid!==selectedGroup||!m.key.remoteJid?.endsWith('@g.us'))continue;
    count++;
   }
  });
