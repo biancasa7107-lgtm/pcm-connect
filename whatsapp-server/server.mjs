@@ -1,0 +1,60 @@
+import http from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
+import QRCode from 'qrcode';
+import pino from 'pino';
+
+const password=process.env.TEST_PASSWORD;
+if (!password || password.length<24) throw new Error('Configure TEST_PASSWORD (24+ characters)');
+const dir=await mkdtemp(join(tmpdir(),'pcm-test-'));
+const logger=pino({level:'silent'});
+let sock, qr='', status='Aguardando conexão', count=0, stopped=false, generation=0;
+const {state,saveCreds}=await useMultiFileAuthState(dir);
+function connect(){
+ if(stopped)return;
+ const gen=++generation;
+ sock=makeWASocket({auth:state,logger,markOnlineOnConnect:false,syncFullHistory:false,shouldSyncHistoryMessage:()=>false,printQRInTerminal:false});
+ sock.ev.on('creds.update',saveCreds);
+ sock.ev.on('connection.update',({connection,qr:next,lastDisconnect})=>{
+  if(gen!==generation||stopped)return;
+  if(next){qr=next;status='Escaneie o QR Code com o número de teste';}
+  if(connection==='open'){qr='';status='Conectado';}
+  if(connection==='close'){qr='';status='Desconectado';const c=lastDisconnect?.error?.output?.statusCode;if(c===DisconnectReason.restartRequired)setTimeout(connect,1000);}
+ });
+ sock.ev.on('messages.upsert',({type,messages})=>{
+  if(stopped||gen!==generation||type!=='notify')return;
+  for(const m of messages){
+   if(m.key.fromMe||m.key.remoteJid!==process.env.TEST_GROUP_JID||!m.key.remoteJid?.endsWith('@g.us'))continue;
+   count++;
+  }
+ });
+}
+function authorized(req){
+ const a=Buffer.from(req.headers.authorization||'');
+ const b=Buffer.from('Basic '+Buffer.from('pcm:'+password).toString('base64'));
+ return a.length===b.length&&timingSafeEqual(a,b);
+}
+const server=http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store');
+ res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Referrer-Policy','no-referrer');
+ res.setHeader('Content-Security-Policy',"default-src 'none'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+ if(req.url==='/health'){res.end('ok');return;}
+ if(!authorized(req)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="PCM test"'});res.end('Acesso restrito');return;}
+ if(req.method==='POST'&&req.url==='/disconnect'){
+  if(req.headers.origin!==('https://'+req.headers.host)){res.writeHead(403);res.end();return;}
+  stopped=true;generation++;qr='';status='Teste encerrado';
+  try{await sock?.logout();}catch{sock?.end(undefined);}
+  await rm(dir,{recursive:true,force:true});res.writeHead(303,{Location:'/'});res.end();return;
+ }
+ if(req.method!=='GET'||req.url!=='/'){res.writeHead(404);res.end();return;}
+ try{
+ const img=qr?'<img width="280" height="280" alt="QR de teste" src="'+await QRCode.toDataURL(qr)+'">':'';
+ res.setHeader('Content-Type','text/html; charset=utf-8');
+ res.end('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PCM Connect - teste</title><h1>PCM Connect - WhatsApp teste</h1><p>'+status+'</p>'+img+'<p>Mensagens do grupo autorizado: '+count+'</p><p>Filtro de grupo: '+(process.env.TEST_GROUP_JID?'configurado':'desativado; nenhuma mensagem contabilizada')+'</p><p>Atualize a página para ver o estado atual. Use somente uma conta de teste.</p><form method="post" action="/disconnect"><button>Desvincular e encerrar teste</button></form></html>');
+ }catch{res.writeHead(500);res.end('Erro temporário');}
+});
+server.listen(Number(process.env.PORT)||3000,'0.0.0.0',connect);
